@@ -5,14 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>SwingLab · iPhone</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#09221f;color:#f5f8ef;font:17px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:100svh;padding: max(22px,env(safe-area-inset-top)) 24px max(26px,env(safe-area-inset-bottom))}
 main{width:min(100%,410px)}header,footer{display:flex;align-items:center;gap:10px}header{font-weight:650;font-size:22px;letter-spacing:-.8px}header span{margin-left:auto;color:#c0d6c9;font-size:13px;font-weight:500;letter-spacing:0}
 .scene{display:block;width:100%;margin:30px 0;border-radius:23px}h1{font-size:clamp(28px,7vw,36px);letter-spacing:-1.2px;line-height:1.12;margin:0 0 12px}p,footer{color:#becfc9;margin:0}
-a{display:block;text-align:center;color:#0a2a20;background:#cef68c;padding:16px;border-radius:16px;font-weight:650;text-decoration:none;margin:26px 0 18px}
+a,button{display:block;text-align:center;color:#0a2a20;background:#cef68c;padding:16px;border-radius:16px;font-weight:650;text-decoration:none;margin:26px 0 18px}
 a:active{background:#accf77}footer{font-size:13px;justify-content:center}a[hidden]{display:none}
+button{font:inherit;font-weight:650;width:100%;border:none;margin-top:14px}
+label{display:block;margin-top:20px;color:#cef68c;font-weight:600}
+input{display:block;width:100%;font:inherit;background:#153834;color:white;border:1px solid #6a9484;border-radius:12px;padding:12px;margin-top:8px}
+[hidden]{display:none!important}
 </style></head>
 <body><main>
 <header><svg width="33" height="33" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#cef68c"/><path d="M6 23Q12 5 25 8M10 24Q17 11 26 13" fill="none" stroke="#09221f" stroke-width="2.4"/><circle cx="22" cy="21" r="3.8" fill="#09221f"/></svg>SwingLab<span id="version">iPhone</span></header>
@@ -28,46 +32,71 @@ a:active{background:#accf77}footer{font-size:13px;justify-content:center}a[hidde
 <circle cx="174" cy="33" r="5" fill="white"/>
 </svg>
 <h1 id="heading">Private installation</h1>
-<p id="detail">Open your private SwingLab release in Safari and tap the installation link for your registered iPhone.</p>
-<a id="action" href="https://github.com/mattdot/swinglab/releases">View private releases</a>
-<footer id="note">GitHub sign-in required for release access</footer>
+<p id="detail">Paste the install code or private link from your release. Open this page in Safari on your registered iPhone.</p>
+<div id="entry">
+<label for="code">Install code or link</label>
+<input type="text" id="code" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Paste here" maxlength="6000">
+<button type="button" id="unlock">Check link</button>
+</div>
+<a id="action" hidden>Install SwingLab</a>
+<footer id="note" aria-live="polite">Keep your code private.</footer>
 </main>
 <script>
-const raw = location.hash.slice(1)
-if (raw) {
-  history.replaceState(null,'',location.pathname)
-  const el = id => document.getElementById(id)
-  try {
-    const parts = /^(\d{1,12})\.(\d{10})\.([a-zA-Z0-9_-]{1,5000})$/.exec(raw)
-    if (!parts) throw Error()
-    const [,build,seconds,encoded] = parts
-    const url = new URL(atob(encoded.replace(/-/g,'+').replace(/_/g,'/')))
-    if (url.origin !== 'https://release-assets.githubusercontent.com' || url.username || url.password ||
-        !url.pathname.startsWith('/github-production-release-asset/1330295003/') ||
-        !url.searchParams.has('sig')) throw Error()
-    const expires = Math.min(Number(seconds)*1000,Date.parse(url.searchParams.get('se')))
-    if (!Number.isFinite(expires)) throw Error()
-    const button = el('action')
-    const expire = () => {
-      el('heading').textContent='Link expired'
-      el('detail').textContent='A new private link is needed. Check the release for a refreshed link.'
-      button.href='https://github.com/mattdot/swinglab/releases/tag/ios-adhoc-'+build
-      button.textContent='Check private release'
-      el('note').textContent='Build '+build
-    }
-    if (expires <= Date.now()) expire()
-    else {
-      el('version').textContent='Build '+build
-      el('heading').textContent='Ready to install'
-      el('detail').textContent='Tap below and confirm Install on your iPhone. Open SwingLab from your Home Screen.'
-      button.href='itms-services://?action=download-manifest&url='+encodeURIComponent(url.href)
-      button.textContent='Install SwingLab'
-      el('note').textContent='Private link expires by '+new Date(expires).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})
-      setTimeout(expire,expires-Date.now())
-    }
-  } catch {
-    el('heading').textContent='Incomplete link'
-    el('detail').textContent='Reopen the original installation link from your private release.'
-  }
+'use strict'
+const el = id => document.getElementById(id)
+const decode = str => Uint8Array.from(atob(str.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))
+let timer
+function reset(title, detail) {
+  clearTimeout(timer)
+  el('heading').textContent = title
+  el('detail').textContent = detail
+  el('entry').hidden = false
+  el('action').hidden = true
+  el('action').removeAttribute('href')
+  el('note').textContent = 'Keep your code private.'
 }
+async function openInstall(input) {
+  const code = input.trim().split('#').pop().replace(/\s/g,'')
+  if (!code) return
+  el('unlock').disabled = true
+  el('note').textContent = 'Checking your private link…'
+  try {
+    let raw=code
+    const short=/^([a-f0-9]{24})\.([a-zA-Z0-9_-]{22})$/.exec(code)
+    if (short) {
+      const response = await fetch('./links/'+short[1]+'.txt',{cache:'no-store',credentials:'omit',redirect:'error'})
+      if (!response.ok) throw Error()
+      const key = await crypto.subtle.importKey('raw',decode(short[2]),'AES-GCM',false,['decrypt'])
+      const iv=Uint8Array.from(short[1].match(/../g),hex=>parseInt(hex,16))
+      const bytes = await crypto.subtle.decrypt({name:'AES-GCM',iv},key,decode((await response.text()).trim()))
+      raw=new TextDecoder().decode(bytes)
+    }
+    const parts=/^(\d{1,12})\.(\d{10})\.([a-zA-Z0-9_-]{1,5000})$/.exec(raw)
+    if (!parts) throw Error()
+    const [,build,seconds,encoded]=parts
+    const url=new URL(new TextDecoder().decode(decode(encoded)))
+    if (url.origin!=='https://release-assets.githubusercontent.com'||url.username||url.password||
+        !url.pathname.startsWith('/github-production-release-asset/1330295003/')||!url.searchParams.has('sig')) throw Error()
+    const expires=Math.min(Number(seconds)*1000, Date.parse(url.searchParams.get('se')))
+    if (!Number.isFinite(expires)) throw Error()
+    clearTimeout(timer)
+    const expire=()=>reset('Link expired','Request a fresh code for build '+build+'. The previous code can no longer install the app.')
+    if (expires<=Date.now()) return expire()
+    el('code').value=''
+    el('entry').hidden=true
+    el('version').textContent='Build '+build
+    el('heading').textContent='Ready to install'
+    el('detail').textContent='In Safari, tap Install SwingLab, confirm Install, then check your Home Screen.'
+    el('action').href='itms-services://?action=download-manifest&url='+encodeURIComponent(url.href)
+    el('action').hidden=false
+    el('note').textContent='Private link expires by '+new Date(expires).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})
+    timer=setTimeout(expire,expires-Date.now())
+  } catch {
+    reset('Check your code','Paste the complete code or private link in Safari. If this is a new release, wait a minute for the page to update.')
+  } finally {el('unlock').disabled=false}
+}
+el('unlock').onclick=()=>openInstall(el('code').value)
+el('code').onkeydown=e=>{if(e.key==='Enter')openInstall(e.target.value)}
+window.addEventListener('hashchange',()=>location.reload())
+openInstall(location.hash)
 </script></body></html>
