@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>SwingLab · iPhone</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#09221f;color:#f5f8ef;font:17px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:100svh;padding: max(22px,env(safe-area-inset-top)) 24px max(26px,env(safe-area-inset-bottom))}
+main{width:min(100%,410px)}header,footer{display:flex;align-items:center;gap:10px}header{font-weight:650;font-size:22px;letter-spacing:-.8px}header span{margin-left:auto;color:#c0d6c9;font-size:13px;font-weight:500;letter-spacing:0}
+.scene{display:block;width:100%;margin:30px 0;border-radius:23px}h1{font-size:clamp(28px,7vw,36px);letter-spacing:-1.2px;line-height:1.12;margin:0 0 12px}p,footer{color:#becfc9;margin:0}
+a{display:block;text-align:center;color:#0a2a20;background:#cef68c;padding:16px;border-radius:16px;font-weight:650;text-decoration:none;margin:26px 0 18px}
+a:active{background:#accf77}footer{font-size:13px;justify-content:center}a[hidden]{display:none}
+</style></head>
+<body><main>
+<header><svg width="33" height="33" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#cef68c"/><path d="M6 23Q12 5 25 8M10 24Q17 11 26 13" fill="none" stroke="#09221f" stroke-width="2.4"/><circle cx="22" cy="21" r="3.8" fill="#09221f"/></svg>SwingLab<span id="version">iPhone</span></header>
+<svg class="scene" viewBox="0 0 410 185" aria-hidden="true">
+<rect width="410" height="185" fill="#23564b"/><circle cx="322" cy="57" r="30" fill="#ffe2a5"/>
+<path fill="#387a61" d="M0 99Q50 40 120 80T280 89T410 60V185H0"/>
+<path fill="#65a176" d="M0 54Q130 146 245 107T410 91V185H0"/>
+<path fill="#9aca7d" d="M0 169Q100 114 255 134T410 111V185H0"/>
+<ellipse cx="298" cy="148" rx="88" ry="19" fill="#cef68c"/>
+<ellipse cx="308" cy="149" rx="8" ry="2" fill="#245444"/>
+<path d="M308 149V82" stroke="white" stroke-width="2"/><path d="M309 81l34 10-34 11" fill="#ff8558"/>
+<path d="M30 173Q168 -93 286 146" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="5 5"/>
+<circle cx="174" cy="33" r="5" fill="white"/>
+</svg>
+<h1 id="heading">Private installation</h1>
+<p id="detail">Open your private SwingLab release in Safari and tap the installation link for your registered iPhone.</p>
+<a id="action" href="https://github.com/mattdot/swinglab/releases">View private releases</a>
+<footer id="note">GitHub sign-in required for release access</footer>
+</main>
+<script>
+const raw = location.hash.slice(1)
+if (raw) {
+  history.replaceState(null,'',location.pathname)
+  const el = id => document.getElementById(id)
+  try {
+    const parts = /^(\d{1,12})\.(\d{10})\.([a-zA-Z0-9_-]{1,5000})$/.exec(raw)
+    if (!parts) throw Error()
+    const [,build,seconds,encoded] = parts
+    const url = new URL(atob(encoded.replace(/-/g,'+').replace(/_/g,'/')))
+    if (url.origin !== 'https://release-assets.githubusercontent.com' || url.username || url.password ||
+        !url.pathname.startsWith('/github-production-release-asset/1330295003/') ||
+        !url.searchParams.has('sig')) throw Error()
+    const expires = Math.min(Number(seconds)*1000,Date.parse(url.searchParams.get('se')))
+    if (!Number.isFinite(expires)) throw Error()
+    const button = el('action')
+    const expire = () => {
+      el('heading').textContent='Link expired'
+      el('detail').textContent='A new private link is needed. Check the release for a refreshed link.'
+      button.href='https://github.com/mattdot/swinglab/releases/tag/ios-adhoc-'+build
+      button.textContent='Check private release'
+      el('note').textContent='Build '+build
+    }
+    if (expires <= Date.now()) expire()
+    else {
+      el('version').textContent='Build '+build
+      el('heading').textContent='Ready to install'
+      el('detail').textContent='Tap below and confirm Install on your iPhone. Open SwingLab from your Home Screen.'
+      button.href='itms-services://?action=download-manifest&url='+encodeURIComponent(url.href)
+      button.textContent='Install SwingLab'
+      el('note').textContent='Private link expires by '+new Date(expires).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})
+      setTimeout(expire,expires-Date.now())
+    }
+  } catch {
+    el('heading').textContent='Incomplete link'
+    el('detail').textContent='Reopen the original installation link from your private release.'
+  }
+}
+</script></body></html>
